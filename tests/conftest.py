@@ -217,3 +217,27 @@ def fail_on_entity_platform_errors():
     assert not collector.records, "HA failed to add meross_lan entities:\n" + "\n".join(
         record.getMessage() for record in collector.records
     )
+
+
+import sys as _sys
+
+import custom_components.meross_lan.helpers.entity as _me
+
+_orig = _me.Entity._name_internal
+_stats = {"calls": 0, "errors": set()}
+
+
+def _wrap(self, *a, **k):
+    _stats["calls"] += 1
+    try:
+        return _orig(self, *a, **k)
+    except Exception as e:
+        _stats["errors"].add(repr(e))
+        raise
+
+
+_me.Entity._name_internal = _wrap
+
+
+def pytest_sessionfinish(session):
+    print("NAMEDEBUG", _stats, file=_sys.__stderr__)
