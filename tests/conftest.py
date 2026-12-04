@@ -198,11 +198,17 @@ def fail_on_entity_platform_errors():
             self.records: list[logging.LogRecord] = []
 
         def emit(self, record: logging.LogRecord):
-            if "meross_lan" in record.getMessage():
+            # HA logs this through the logger of the entity component
+            # (e.g. homeassistant.components.switch) so we listen on root
+            if (
+                isinstance(record.msg, str)
+                and record.msg.startswith("Error adding entit")
+                and "meross_lan" in record.getMessage()
+            ):
                 self.records.append(record)
 
     collector = _Collector()
-    logger = logging.getLogger("homeassistant.helpers.entity_platform")
+    logger = logging.getLogger()
     logger.addHandler(collector)
     try:
         yield
