@@ -179,3 +179,81 @@ def merossmqtt_mock(hass):
 def time_mock(hass):
     with helpers.TimeMocker(hass) as _time_mock:
         yield _time_mock
+
+
+@pytest.fixture(autouse=True)
+def fail_on_entity_platform_errors():
+    """
+    Fails any test where Home Assistant could not add one of our entities.
+    HA catches exceptions raised while adding an entity (e.g. in the 'name'
+    property) and only logs 'Error adding entity ...': the entity just never
+    shows up, so without this check such a regression goes unnoticed
+    (see #760: broken naming on HA 2026.12 while all tests still passed).
+    """
+    import logging
+
+    class _Collector(logging.Handler):
+        def __init__(self):
+            super().__init__(logging.ERROR)
+            self.records: list[logging.LogRecord] = []
+
+        def emit(self, record: logging.LogRecord):
+            # HA logs this through the logger of the entity component
+            # (e.g. homeassistant.components.switch) so we listen on root
+            if (
+                isinstance(record.msg, str)
+                and record.msg.startswith("Error adding entit")
+                and "meross_lan" in record.getMessage()
+            ):
+                self.records.append(record)
+
+    collector = _Collector()
+    logger = logging.getLogger()
+    logger.addHandler(collector)
+    try:
+        yield
+    finally:
+        logger.removeHandler(collector)
+    assert not collector.records, "HA failed to add meross_lan entities:\n" + "\n".join(
+        record.getMessage() for record in collector.records
+    )
+
+
+import sys as _sys
+
+import custom_components.meross_lan.helpers.entity as _me
+
+_orig = _me.Entity._name_internal
+_stats = {"calls": 0, "errors": set()}
+
+
+def _wrap(self, *a, **k):
+    _stats["calls"] += 1
+    try:
+        return _orig(self, *a, **k)
+    except Exception as e:
+        _stats["errors"].add(repr(e))
+        raise
+
+
+_me.Entity._name_internal = _wrap
+
+
+def pytest_sessionfinish(session):
+    print("NAMEDEBUG", _stats, file=_sys.__stderr__)
+
+
+def pytest_unconfigure(config):
+    import homeassistant.helpers.entity as _e
+
+    print(
+        "UNDEFDEBUG",
+        _e.__file__,
+        "in_dict:",
+        "UNDEFINED" in _e.__dict__,
+        "getattr_hook:",
+        _e.__dict__.get("__getattr__"),
+        "value:",
+        repr(getattr(_e, "UNDEFINED", "MISSING")),
+        file=_sys.__stderr__,
+    )
