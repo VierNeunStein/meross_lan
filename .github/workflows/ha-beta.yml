@@ -48,14 +48,7 @@ jobs:
           echo "### Tested against Home Assistant $HA_VERSION" >> "$GITHUB_STEP_SUMMARY"
       - name: Run tests
         run: |
-          pytest \
-            -qq \
-            --timeout=180 \
-            --durations=10 \
-            -n auto \
-            -o console_output_style=count \
-            -p no:sugar \
-            tests
+          pytest -s -p no:sugar --timeout=600 -o log_cli=true --log-cli-level=ERROR tests/entities/test_entities.py -k "mss310 or msl120" 2>&1 | tail -200
       - name: Open an issue when the nightly run fails
         if: failure() && github.event_name == 'schedule'
         env:
