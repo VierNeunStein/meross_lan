@@ -9,6 +9,7 @@ on:
   schedule:
     - cron: "30 3 * * *"
   pull_request:
+  push:
   workflow_dispatch:
 
 env:
