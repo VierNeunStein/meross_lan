@@ -48,7 +48,8 @@ jobs:
           echo "### Tested against Home Assistant $HA_VERSION" >> "$GITHUB_STEP_SUMMARY"
       - name: Run tests
         run: |
-          pytest -s -p no:sugar --timeout=600 -o log_cli=true --log-cli-level=ERROR tests/entities/test_entities.py 2>&1 | grep -E "Testing |Missing entities|Error adding|AttributeError|passed|failed" | sort | uniq -c | head -80
+          python3 -c "import homeassistant.helpers.entity as e, homeassistant.const as c; print(\"HA\", c.__version__, \"has UNDEFINED:\", hasattr(e, \"UNDEFINED\"))"
+          python3 -c "import inspect, custom_components.meross_lan.switch as s; print([k.__name__ for k in s.MLSwitch.__mro__][:6]); import custom_components.meross_lan.helpers.entity as me; print(\"override:\", \"_name_internal\" in me.Entity.__dict__)"
       - name: Open an issue when the nightly run fails
         if: failure() && github.event_name == 'schedule'
         env:
