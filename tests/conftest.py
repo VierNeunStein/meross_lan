@@ -241,3 +241,19 @@ _me.Entity._name_internal = _wrap
 
 def pytest_sessionfinish(session):
     print("NAMEDEBUG", _stats, file=_sys.__stderr__)
+
+
+def pytest_unconfigure(config):
+    import homeassistant.helpers.entity as _e
+
+    print(
+        "UNDEFDEBUG",
+        _e.__file__,
+        "in_dict:",
+        "UNDEFINED" in _e.__dict__,
+        "getattr_hook:",
+        _e.__dict__.get("__getattr__"),
+        "value:",
+        repr(getattr(_e, "UNDEFINED", "MISSING")),
+        file=_sys.__stderr__,
+    )
